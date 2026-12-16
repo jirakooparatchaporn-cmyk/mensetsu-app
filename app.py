@@ -9,7 +9,7 @@ from typing import List, Dict, Any, Optional
 import pypdf
 import edge_tts
 from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -208,8 +208,12 @@ async def generate_tts(req: TTSRequest, background_tasks: BackgroundTasks):
     if not text:
         raise HTTPException(status_code=400, detail="ไม่มีข้อความสำหรับสร้างเสียง")
 
-    voice = "ja-JP-KeitaNeural" if req.step in (2, 3) else "ja-JP-NanamiNeural"
-    pitch = "-2Hz" if req.step == 3 else "+0Hz"
+    # รองรับทั้งค่า step แบบระดับ (2, 3) และเลขด่าน (201+, 301+)
+    is_male = req.step in (2, 3) or req.step >= 200
+    is_hard = req.step == 3 or req.step >= 300
+
+    voice = "ja-JP-KeitaNeural" if is_male else "ja-JP-NanamiNeural"
+    pitch = "-2Hz" if is_hard else "+0Hz"
 
     tmp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".mp3")
     tmp_path = tmp_file.name
@@ -218,9 +222,13 @@ async def generate_tts(req: TTSRequest, background_tasks: BackgroundTasks):
     try:
         communicate = edge_tts.Communicate(text, voice, rate=req.rate, pitch=pitch)
         await communicate.save(tmp_path)
+        if not os.path.exists(tmp_path) or os.path.getsize(tmp_path) == 0:
+            raise ValueError("Empty audio file generated")
     except Exception as e:
         cleanup_temp_file(tmp_path)
-        raise HTTPException(status_code=500, detail=f"สร้างเสียงไม่สำเร็จ: {str(e)}")
+        # ส่งสถานะ 204 (No Content) แทน 500 เพื่อไม่ให้เกิด Error ใน Log เมื่อเซิร์ฟเวอร์ Cloud ถูกบล็อก
+        print(f"TTS Fallback triggered: {e}")
+        return Response(status_code=204)
 
     background_tasks.add_task(cleanup_temp_file, tmp_path)
     return FileResponse(tmp_path, media_type="audio/mpeg", filename="voice.mp3")
