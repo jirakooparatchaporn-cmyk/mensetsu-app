@@ -754,9 +754,9 @@ function setTalkingAnim(active){
 }
 
 /* =========================================================
-   ระบบเสียงพูดเชื่อมต่อ FastAPI (/api/tts)
-   - Easy = เสียงผู้หญิง Nanami
-   - Medium & Hard = เสียงผู้ชาย Keita
+   ระบบเสียงพูดเชื่อมต่อ FastAPI (/api/tts) + ระบบเสียงแยกชาย/หญิงอัตโนมัติ
+   - Easy (step === 1) = เสียงผู้หญิง Nanami
+   - Medium & Hard (step >= 2) = เสียงผู้ชาย Keita (หรือเสียงผู้ชาย/โทนทุ้มในเบราว์เซอร์)
    ========================================================= */
 let currentAudio = null;
 function stopCurrentAudio(){
@@ -768,9 +768,54 @@ function stopCurrentAudio(){
   setTalkingAnim(false);
 }
 
+// โหลดรายการเสียงของเบราว์เซอร์ล่วงหน้า (รองรับ Chrome / Safari / Edge)
+if(window.speechSynthesis){
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
+
+function speakWithBrowserVoice(text, rate, isMale, isHard){
+  if(!window.speechSynthesis){
+    setTalkingAnim(false);
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ja-JP";
+  u.rate = rate;
+
+  const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().includes("ja"));
+
+  if(isMale){
+    // ค้นหาเสียงผู้ชายญี่ปุ่นที่ติดตั้งอยู่ในเครื่อง (Keita, Ichiro, Otoya, Hattori, Takumi)
+    const maleVoice = voices.find(v => /keita|ichiro|otoya|hattori|takumi|male/i.test(v.name));
+    if(maleVoice){
+      u.voice = maleVoice;
+      u.pitch = isHard ? 0.94 : 1.0;
+    } else {
+      // หากเบราว์เซอร์มีแต่เสียงผู้หญิง ให้ดัดโทนเสียงทุ้มต่ำเป็นเสียงผู้ชายอย่างชัดเจน
+      if(voices.length > 0) u.voice = voices[0];
+      u.pitch = isHard ? 0.68 : 0.74;
+      u.rate = Math.max(0.6, rate * 0.95);
+    }
+  } else {
+    // เสียงผู้หญิงสำหรับด่าน Easy
+    const femaleVoice = voices.find(v => /nanami|haruka|ayumi|kyoko|o-ren|female/i.test(v.name));
+    if(femaleVoice) u.voice = femaleVoice;
+    else if(voices.length > 0) u.voice = voices[0];
+    u.pitch = 1.06;
+  }
+
+  u.onstart = () => setTalkingAnim(true);
+  u.onend = () => setTalkingAnim(false);
+  u.onerror = () => setTalkingAnim(false);
+  window.speechSynthesis.speak(u);
+}
+
 async function speak(text, rate = 1.0){
   stopCurrentAudio();
   const meta = getStageMeta(activeStageId);
+  const isMale = meta.step >= 2; // ด่าน Medium (2) และ Hard (3) เป็นเสียงผู้ชาย
+  const isHard = meta.step === 3;
   const ratePercent = rate < 0.8 ? "-25%" : rate < 1.0 ? "-8%" : "+0%";
 
   try {
@@ -785,9 +830,18 @@ async function speak(text, rate = 1.0){
       })
     });
 
-    if(!res.ok) throw new Error("TTS API error");
+    // หากเซิร์ฟเวอร์ตอบ 204 (Cloud โดนบล็อก) หรือไม่ใช่ 200 ให้สลับใช้เสียงแยกชาย/หญิงของเบราว์เซอร์ทันที
+    if(res.status !== 200){
+      speakWithBrowserVoice(text, rate, isMale, isHard);
+      return;
+    }
 
     const blob = await res.blob();
+    if(!blob || blob.size === 0){
+      speakWithBrowserVoice(text, rate, isMale, isHard);
+      return;
+    }
+
     const audioUrl = URL.createObjectURL(blob);
     const audio = new Audio(audioUrl);
     currentAudio = audio;
@@ -798,22 +852,14 @@ async function speak(text, rate = 1.0){
       currentAudio = null;
     };
     audio.onerror = () => {
-      setTalkingAnim(false);
       URL.revokeObjectURL(audioUrl);
       currentAudio = null;
+      speakWithBrowserVoice(text, rate, isMale, isHard);
     };
     await audio.play();
   } catch(err) {
-    console.warn("ใช้เสียงสำรองของเบราว์เซอร์:", err);
-    setTalkingAnim(false);
-    if(window.speechSynthesis){
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "ja-JP";
-      u.rate = rate;
-      u.onstart = () => setTalkingAnim(true);
-      u.onend = () => setTalkingAnim(false);
-      speechSynthesis.speak(u);
-    }
+    console.warn("สลับใช้เสียงของเบราว์เซอร์:", err);
+    speakWithBrowserVoice(text, rate, isMale, isHard);
   }
 }
 
