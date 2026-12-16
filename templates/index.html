@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ระบบฝึกซ้อมสัมภาษณ์ภาษาญี่ปุ่น 面接練習</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- หน้า 1: Login -->
+<div id="loginScreen" class="login-wrap">
+  <div class="login-box">
+    <span class="login-badge">ようこそ • ยินดีต้อนรับ</span>
+    <h1><span>面接練習</span> เข้าสู่ระบบ</h1>
+    <p class="sub" style="margin-bottom:14px">แอปฝึกซ้อมสัมภาษณ์สหกิจภาษาญี่ปุ่น (FastAPI Edition)</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="uName">ชื่อผู้ใช้งาน / รหัสนักศึกษา</label>
+        <input id="uName" type="text" placeholder="เช่น กนกวรรณ หรือ 23xxxxxxxx" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="uPass">รหัสผ่าน</label>
+        <input id="uPass" type="password" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password">
+      </div>
+      <p class="msg bad hide" id="loginErr" style="margin:8px 0 0"></p>
+      <div class="row" style="margin-top:18px;flex-direction:column">
+        <button type="submit" class="btn main" style="width:100%;padding:12px">เข้าสู่ระบบ</button>
+      </div>
+      <div class="divider">หรือ</div>
+      <button type="button" class="btn" id="guestLoginBtn" style="width:100%;padding:11px">Guest Mode (ทดลองใช้งานทันที)</button>
+    </form>
+  </div>
+</div>
+
+<!-- หน้าแอปหลัก -->
+<main id="appMain" class="hide">
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="btn sm main hide" id="backHubBtn" type="button">← แผนที่ด่าน</button>
+      <span class="user-chip">👤 <strong id="showUser">-</strong></span>
+    </div>
+    <div class="topbar-right">
+      <span class="lvl-badge" id="topStepBadge"><span class="curStepText">Easy</span></span>
+      <button class="btn sm danger" id="logoutBtn" type="button">ออก</button>
+    </div>
+  </div>
+
+  <!-- หน้าหลัก: แผนที่เส้นทางด่านต่อเนื่อง 14 ด่าน -->
+  <div id="viewHub">
+    <h1><span>面接ロード</span> เส้นทางฝึกซ้อมสัมภาษณ์</h1>
+    <p class="sub">พิชิตภารกิจต่อเนื่อง 14 ด่าน ตั้งแต่พื้นฐานคำศัพท์ แนะนำตัว นำเสนอโปรเจกต์ อัปเกรดความมั่นใจก่อนลงสนามสอบสัมภาษณ์จริง</p>
+
+    <div class="map-board">
+      <div class="map-header">
+        <div>
+          <strong>ความคืบหน้ารวม: <span id="progCount" style="color:var(--deep)">0 / 14</span> ด่าน</strong>
+          <div class="bar" style="width:170px;margin-top:4px"><i id="progBar" style="width:0%"></i></div>
+        </div>
+        <div style="text-align:right">
+          <span style="font-weight:700;color:var(--warn);font-size:1.05rem">⭐ <span id="totalStarsText">0 / 42</span> ดาว</span>
+          <div style="margin-top:4px">
+            <button type="button" class="btn sm main hide" id="openCertBtn">🏅 ดูใบรับรองผล</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="allZonesContainer"></div>
+
+      <div class="map-footer-tools">
+        <span class="msg" style="font-size:.82rem">สำหรับผู้ทดสอบ:</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn sm" id="unlockAllBtn">ปลดล็อกครบ 14 ด่าน (Demo)</button>
+          <button type="button" class="btn sm" id="resetProgBtn">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ด่านประเภทที่ 2: โหมดแนะนำตัว -->
+  <div id="viewIntro" class="hide">
+    <h1><span class="curStageCode">STAGE 104</span> <span id="introViewTitle">ภารกิจแนะนำตัว</span></h1>
+    <p class="sub" id="introViewSub">เป้าหมายผ่านด่าน: ฝึกแนะนำตัวให้ได้คะแนนรวม 60 คะแนนขึ้นไป</p>
+
+    <div id="aiStartBox" class="ai-bubble">
+      <div class="live2d-stage" data-l2d-slot="intro-greeting">
+        <canvas class="live2d-canvas" id="l2dIntroGreeting"></canvas>
+        <div class="live2d-placeholder">
+          <span class="live2d-badge">✨ พื้นที่ตัวละคร Live2D (<span class="curStepText">Easy</span>)</span>
+          <span>Live2D Character Stage (16:9)</span>
+        </div>
+      </div>
+
+      <div class="ai-header">
+        <img class="ai-char-pic curCharImg" src="/static/images/n5.jpg" alt="ผู้สัมภาษณ์">
+        <div>
+          <span class="ai-tag">AI Interviewer • ผู้สัมภาษณ์ (<span class="curStepText">Easy</span>)</span>
+          <p class="msg" style="margin:2px 0 0;font-size:.84rem">กดฟังเสียงเพื่อจำลองบรรยากาศห้องสัมภาษณ์</p>
+        </div>
+      </div>
+      <p class="jp">「こんにちは！面接の練習を始めましょう。まずはお手本を見ますか？それとも、すぐに面接を始めますか？」</p>
+      <p class="th hide" id="aiIntroTh">สวัสดีครับ/ค่ะ มาเริ่มซ้อมสัมภาษณ์กันเลย ก่อนอื่นต้องการ <b>"ดูตัวอย่าง"</b> หรือ <b>"เริ่มสัมภาษณ์เลย"</b> ดีครับ/ค่ะ?</p>
+      <div class="row">
+        <button class="btn" id="aiListenBtn">🔊 ฟังเสียงผู้สัมภาษณ์</button>
+        <button class="btn sm" id="toggleIntroThBtn">แปลไทย</button>
+      </div>
+    </div>
+
+    <nav role="tablist" aria-label="โหมดแนะนำตัว">
+      <button role="tab" aria-selected="true" data-tab="learn">1. บทเรียน</button>
+      <button role="tab" aria-selected="false" data-tab="shadow">2. ฝึกพูดตาม</button>
+      <button role="tab" aria-selected="false" data-tab="sim">3. จำลองสัมภาษณ์</button>
+    </nav>
+
+    <section id="learn">
+      <div class="card">
+        <strong>ฟังตัวอย่างการแนะนำตัวในด่านนี้ (<span class="curStageCode">STAGE 104</span>)</strong>
+        <div class="video-slot" style="margin-top:10px">
+          <p class="msg" style="margin:0">🎬 พื้นที่สำหรับคลิปแอนิเมชันสาธิตการแนะนำตัว</p>
+          <button class="btn sm main" id="playAllSample" style="margin-top:10px">🔊 ฟังเสียงตัวอย่างทั้งหมดต่อเนื่อง</button>
+        </div>
+      </div>
+      <div id="lessonList"></div>
+    </section>
+
+    <section id="shadow" class="hide">
+      <div class="card">
+        <div class="live2d-stage compact" data-l2d-slot="shadow">
+          <canvas class="live2d-canvas" id="l2dShadow"></canvas>
+          <div class="live2d-placeholder">
+            <span class="live2d-badge">✨ พื้นที่ตัวละคร Live2D (<span class="curStepText">Easy</span>)</span>
+            <span>Live2D Character Stage (16:9)</span>
+          </div>
+        </div>
+
+        <label for="pick" style="font-weight:600;display:block;margin-bottom:6px">เลือกประโยคฝึกพูด</label>
+        <select id="pick"></select>
+        <p class="jp" id="sTarget" style="margin-top:16px"></p>
+        <p class="yomi" id="sYomi"></p>
+        <div class="row">
+          <button class="btn" id="sPlay">🔊 ฟังต้นแบบ</button>
+          <button class="btn" id="sSlow">🐢 ฟังช้า</button>
+          <button class="btn rec" id="sRec">🎤 อัดเสียงพูดตาม</button>
+        </div>
+        <p class="msg" id="sMsg"></p>
+        <div id="sOut"></div>
+      </div>
+    </section>
+
+    <section id="sim" class="hide">
+      <div class="card">
+        <div class="live2d-stage" data-l2d-slot="sim">
+          <canvas class="live2d-canvas" id="l2dSim"></canvas>
+          <div class="live2d-placeholder">
+            <span class="live2d-badge">✨ พื้นที่ตัวละคร Live2D (<span class="curStepText">Easy</span>)</span>
+            <span>Live2D Interviewer Stage (16:9)</span>
+          </div>
+        </div>
+
+        <p class="jp" id="simQJp">「それでは、自己紹介をお願いします。」</p>
+        <p class="th hide" id="simQTh">ผู้สัมภาษณ์ขอให้แนะนำตัว</p>
+        <div class="row">
+          <button class="btn" id="qPlay">🔊 ฟังคำถาม</button>
+          <button class="btn sm" id="toggleSimThBtn">แปลไทย</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+          <div class="timer" id="timer" aria-live="off">0:00</div>
+          <button class="btn sm ghost" id="mClear">ล้างข้อความ</button>
+        </div>
+        <p class="msg" id="mMsg"></p>
+        <label for="tx" class="msg" style="display:block;margin-bottom:4px">ข้อความที่ระบบฟังได้ (แก้ไขหรือพิมพ์เองได้)</label>
+        <textarea id="tx" lang="ja" placeholder="กดปุ่ม 'เริ่มพูด' ด้านล่าง หรือพิมพ์คำแนะนำตัวภาษาญี่ปุ่นที่นี่..."></textarea>
+      </div>
+      <div id="result"></div>
+
+      <div class="sticky-dock" id="simDock">
+        <div id="simWave" class="wave-indicator hide"><i></i><i></i><i></i><i></i></div>
+        <div class="dock-actions">
+          <button class="btn rec" id="mRec" style="flex:1">🎤 เริ่มพูด</button>
+          <button class="btn main" id="check" style="flex:1">✓ ตรวจผล</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ด่านประเภทที่ 3: โหมดตอบคำถามสัมภาษณ์ -->
+  <div id="viewQA" class="hide">
+    <h1 style="margin-bottom:4px"><span class="curStageCode">STAGE 203</span> <span id="qaViewTitle">ตอบคำถามสัมภาษณ์</span></h1>
+    <p class="sub" id="qaViewSub">ฝึกตอบคำถามสัมภาษณ์ตามหัวข้อในด่านนี้</p>
+
+    <div class="qa-unified-card">
+      <div class="live2d-stage mini" data-l2d-slot="qa">
+        <canvas class="live2d-canvas" id="l2dQA"></canvas>
+        <div class="live2d-placeholder">
+          <span class="live2d-badge">✨ ตัวละคร Live2D (<span class="curStepText">Medium</span>)</span>
+          <span>Live2D Interviewer Stage (16:9)</span>
+        </div>
+      </div>
+
+      <select id="qaPick" aria-label="เลือกคำถามสัมภาษณ์"></select>
+
+      <div class="qa-prompt-strip">
+        <p class="jp" id="qaQJp" style="font-size:1.08rem;line-height:1.55;margin:0"></p>
+        <p class="yomi" id="qaQYomi" style="font-size:.82rem;margin-top:2px"></p>
+        <p class="th hide" id="qaQTh" style="font-size:.9rem;margin:6px 0 0"></p>
+        <div class="row" style="margin-top:8px;gap:6px">
+          <button class="btn sm" id="qaListenQ">🔊 ฟังคำถาม</button>
+          <button class="btn sm" id="qaToggleQTh">แปลไทย</button>
+          <button class="btn sm" id="qaToggleHint">💡 แนวทาง</button>
+        </div>
+
+        <div id="qaHintBox" class="qa-hint-inline hide">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="color:var(--deep);font-size:.84rem">💡 ตัวอย่างคำตอบ</strong>
+            <div style="display:flex;gap:4px">
+              <button class="btn sm" id="qaListenA" style="padding:3px 8px;font-size:.78rem">🔊 ฟัง</button>
+              <button class="btn sm" id="qaListenASlow" style="padding:3px 8px;font-size:.78rem">🐢 ช้า</button>
+            </div>
+          </div>
+          <p class="jp" id="qaAJp" style="font-size:.98rem;line-height:1.55;margin:4px 0 2px"></p>
+          <p class="yomi" id="qaAYomi" style="font-size:.78rem"></p>
+          <p class="th" id="qaATh" style="font-size:.85rem;margin:4px 0 2px"></p>
+          <p class="note" id="qaANote" style="font-size:.8rem;margin:2px 0 0"></p>
+        </div>
+      </div>
+
+      <div class="qa-answer-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="font-size:.9rem">คำตอบของคุณ <span class="msg" id="qaMsg" style="font-weight:400;font-size:.82rem"></span></strong>
+          <button class="btn sm ghost" id="qaClearBtn" style="padding:3px 8px;font-size:.78rem">ล้าง</button>
+        </div>
+        <textarea id="qaTx" lang="ja" placeholder="กด '🎤 อัดเสียงตอบ' ด้านล่าง หรือพิมพ์คำตอบภาษาญี่ปุ่นที่นี่..."></textarea>
+        <div id="qaResult" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="sticky-dock">
+      <div id="qaWave" class="wave-indicator hide"><i></i><i></i><i></i><i></i></div>
+      <div class="dock-actions">
+        <button class="btn rec" id="qaRecBtn" style="flex:1">🎤 อัดเสียงตอบ</button>
+        <button class="btn main" id="qaCheckBtn" style="flex:1">✓ ตรวจคำตอบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ด่านประเภทที่ 4: ด่าน Portfolio -->
+  <div id="viewPortfolio" class="hide">
+    <h1><span class="curStageCode">STAGE 204</span> <span id="pfViewTitle">พรีเซนต์ Portfolio</span></h1>
+    <p class="sub" id="pfViewSub">อัปโหลดไฟล์ Portfolio (.pdf) เพื่อฝึกพูดนำเสนอและตอบคำถามจากผลงาน (เกณฑ์ผ่าน 60+ คะแนน)</p>
+
+    <div class="qa-unified-card">
+      <div class="live2d-stage mini" data-l2d-slot="portfolio">
+        <canvas class="live2d-canvas" id="l2dPortfolio"></canvas>
+        <div class="live2d-placeholder">
+          <span class="live2d-badge">✨ ตัวละคร Live2D (<span class="curStepText">Medium</span>)</span>
+          <span>Live2D Stage (16:9)</span>
+        </div>
+      </div>
+
+      <input type="file" id="pfPdfInput" accept="application/pdf,.pdf" class="hide">
+      <button type="button" class="btn main pf-upload-single-btn" id="pfUploadBtn">📄 อัพโหลดไฟล์ PDF</button>
+
+      <div id="pfPdfStatus" class="msg hide" style="margin-top:8px;text-align:center"></div>
+
+      <div id="pfPdfSummaryBox" class="pdf-file-pill-card hide">
+        <div class="pdf-file-row">
+          <span class="pdf-file-title" id="pfPdfFileName">📄 portfolio.pdf</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <span class="pill ok" style="margin:0" id="pfPdfPageBadge">0 หน้า</span>
+            <button type="button" class="btn sm" id="pfChangePdfBtn" style="padding:4px 9px;font-size:.78rem">เปลี่ยนไฟล์</button>
+          </div>
+        </div>
+        <div class="pf-tags" id="pfPdfDetectedTags"></div>
+      </div>
+
+      <div id="pfStepPitch" class="hide" style="margin-top:12px">
+        <div class="qa-prompt-strip">
+          <span class="pf-step-pill">ขั้นที่ 1 • พูดนำเสนอผลงาน</span>
+          <p class="jp" id="pfPitchPromptJp" style="font-size:1.05rem;line-height:1.5;margin:0">ポートフォリオの作品について紹介してください。</p>
+          <p class="yomi" style="font-size:.82rem;margin-top:2px">ぽーとふぉりおのさくひんについてしょうかいしてください。</p>
+          <p class="th hide" id="pfPitchPromptTh" style="font-size:.88rem;margin:6px 0 0">เชิญพูดแนะนำผลงานใน Portfolio ของคุณได้เลยครับ/ค่ะ</p>
+
+          <div class="row" style="margin-top:8px;gap:6px">
+            <button type="button" class="btn sm" id="pfPitchListenBtn">🔊 ฟัง</button>
+            <button type="button" class="btn sm" id="pfPitchThBtn">แปลไทย</button>
+            <button type="button" class="btn sm" id="pfPitchHintBtn">💡 ตัวอย่าง</button>
+          </div>
+
+          <div id="pfPitchHintBox" class="qa-hint-inline hide">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <strong style="color:var(--deep);font-size:.82rem">💡 ตัวอย่างการแนะนำผลงาน</strong>
+              <div style="display:flex;gap:4px">
+                <button type="button" class="btn sm" id="pfPitchSampleListen" style="padding:3px 8px;font-size:.76rem">🔊 ฟัง</button>
+                <button type="button" class="btn sm" id="pfPitchSampleSlow" style="padding:3px 8px;font-size:.76rem">🐢 ช้า</button>
+              </div>
+            </div>
+            <p class="jp" id="pfPitchSampleJp" style="font-size:.96rem;line-height:1.5;margin:4px 0 2px"></p>
+            <p class="yomi" id="pfPitchSampleYomi" style="font-size:.76rem"></p>
+            <p class="th" id="pfPitchSampleTh" style="font-size:.84rem;margin:4px 0 0"></p>
+          </div>
+        </div>
+
+        <div class="qa-answer-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <strong style="font-size:.88rem">คำนำเสนอของคุณ <span class="msg" id="pfPitchMsg" style="font-weight:400;font-size:.8rem"></span></strong>
+            <button type="button" class="btn sm ghost" id="pfPitchClearBtn" style="padding:3px 8px;font-size:.78rem">ล้าง</button>
+          </div>
+          <textarea id="pfPitchTx" lang="ja" placeholder="กด 🎤 ด้านล่างเพื่อพูดแนะนำผลงาน..."></textarea>
+        </div>
+      </div>
+
+      <div id="pfStepQuestion" class="hide" style="margin-top:12px">
+        <div class="qa-prompt-strip">
+          <span class="pf-step-pill q-step" id="pfQuestionBadge">ขั้นที่ 2 • คำถามที่ 1 / 3</span>
+          <p class="jp" id="pfQJp" style="font-size:1.05rem;line-height:1.5;margin:0"></p>
+          <p class="yomi" id="pfQYomi" style="font-size:.82rem;margin-top:2px"></p>
+          <p class="th hide" id="pfQTh" style="font-size:.88rem;margin:6px 0 0"></p>
+
+          <div class="row" style="margin-top:8px;gap:6px">
+            <button type="button" class="btn sm" id="pfListenQ">🔊 ฟังคำถาม</button>
+            <button type="button" class="btn sm" id="pfToggleQTh">แปลไทย</button>
+            <button type="button" class="btn sm" id="pfToggleHint">💡 ตัวอย่างคำตอบ</button>
+          </div>
+
+          <div id="pfHintBox" class="qa-hint-inline hide">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <strong style="color:var(--deep);font-size:.82rem">💡 ตัวอย่างคำตอบ</strong>
+              <div style="display:flex;gap:4px">
+                <button type="button" class="btn sm" id="pfListenA" style="padding:3px 8px;font-size:.76rem">🔊 ฟัง</button>
+                <button type="button" class="btn sm" id="pfListenASlow" style="padding:3px 8px;font-size:.76rem">🐢 ช้า</button>
+              </div>
+            </div>
+            <p class="jp" id="pfAJp" style="font-size:.96rem;line-height:1.5;margin:4px 0 2px"></p>
+            <p class="yomi" id="pfAYomi" style="font-size:.76rem"></p>
+            <p class="th" id="pfATh" style="font-size:.84rem;margin:4px 0 0"></p>
+          </div>
+        </div>
+
+        <div class="qa-answer-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <strong style="font-size:.88rem">คำตอบของคุณ <span class="msg" id="pfMsg" style="font-weight:400;font-size:.8rem"></span></strong>
+            <button type="button" class="btn sm ghost" id="pfClearBtn" style="padding:3px 8px;font-size:.78rem">ล้าง</button>
+          </div>
+          <textarea id="pfTx" lang="ja" placeholder="กด 🎤 ด้านล่างเพื่อพูดตอบคำถาม..."></textarea>
+          <div id="pfResult" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sticky-dock hide" id="pfDock">
+      <div id="pfWave" class="wave-indicator hide"><i></i><i></i><i></i><i></i></div>
+      <div class="dock-actions">
+        <button type="button" class="btn rec" id="pfRecBtn" style="flex:1">🎤 พูดนำเสนอ</button>
+        <button type="button" class="btn main" id="pfActionBtn" style="flex:1">พูดเสร็จแล้ว →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ด่านประเภทที่ 5 (BOSS STAGE - STAGE 305) -->
+  <div id="viewBoss" class="hide">
+    <h1><span class="curStageCode">STAGE 305 • BOSS</span> สนามสอบสัมภาษณ์จริง</h1>
+    <p class="sub">จำลองการสอบสัมภาษณ์สหกิจจริง 4 ช่วงต่อเนื่อง (แนะนำตัว • พรีเซนต์ Portfolio • คำถามจากผลงาน • คำถามสัมภาษณ์) เกณฑ์ผ่าน 80+ คะแนน</p>
+
+    <div class="boss-stepper" id="bossStepper">
+      <div class="boss-step-pill active" id="bossPill1">1. แนะนำตัว</div>
+      <div class="boss-step-pill" id="bossPill2">2. พรีเซนต์งาน</div>
+      <div class="boss-step-pill" id="bossPill3">3. ถามจากงาน</div>
+      <div class="boss-step-pill" id="bossPill4">4. ถามปิดท้าย</div>
+    </div>
+
+    <div class="ai-bubble" id="bossCard">
+      <div class="live2d-stage" data-l2d-slot="boss">
+        <canvas class="live2d-canvas" id="l2dBoss"></canvas>
+        <div class="live2d-placeholder">
+          <span class="live2d-badge">✨ พื้นที่ตัวละคร Live2D (<span class="curStepText">Hard</span>)</span>
+          <span>Live2D Boss Interviewer Stage (16:9)</span>
+        </div>
+      </div>
+
+      <div class="ai-header">
+        <img class="ai-char-pic curCharImg" src="/static/images/n3.jpg" alt="ผู้สัมภาษณ์">
+        <div>
+          <span class="ai-tag" id="bossStepTag">ช่วงที่ 1 / 4 • แนะนำตัว (自己紹介)</span>
+          <p class="msg" id="bossStepHint" style="margin:2px 0 0;font-size:.84rem">เริ่มต้นด้วยการแนะนำตัว ชื่อ คณะ จุดแข็ง และความตั้งใจ</p>
+        </div>
+      </div>
+      <p class="jp" id="bossQJp">「それでは、まず自己紹介をお願いします。」</p>
+      <p class="yomi" id="bossQYomi">それでは、まずじこしょうかいをおねがいします。</p>
+      <p class="th hide" id="bossQTh" style="font-size:.9rem;margin:6px 0 0">ก่อนอื่น เชิญแนะนำตัวได้เลยครับ/ค่ะ</p>
+      <div class="row">
+        <button type="button" class="btn" id="bossListenBtn">🔊 ฟังคำถามผู้สัมภาษณ์</button>
+        <button type="button" class="btn sm" id="bossToggleQThBtn">แปลไทย</button>
+      </div>
+    </div>
+
+    <div class="card hide" id="bossPdfBox">
+      <input type="file" id="bossPdfInput" accept="application/pdf,.pdf" class="hide">
+      <button type="button" class="btn main pf-upload-single-btn" id="bossUploadPdfBtn">📄 อัพโหลดไฟล์ PDF Portfolio</button>
+      <div id="bossPdfStatus" class="msg hide" style="margin-top:8px;text-align:center"></div>
+
+      <div id="bossPdfSummaryBox" class="pdf-file-pill-card hide">
+        <div class="pdf-file-row">
+          <span class="pdf-file-title" id="bossPdfFileName">📄 portfolio.pdf</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <span class="pill ok" style="margin:0" id="bossPdfPageBadge">0 หน้า</span>
+            <button type="button" class="btn sm" id="bossChangePdfBtn" style="padding:4px 9px;font-size:.78rem">เปลี่ยนไฟล์</button>
+          </div>
+        </div>
+        <div class="pf-tags" id="bossPdfDetectedTags"></div>
+      </div>
+      <p class="note" id="bossPdfHelpNote" style="margin-top:8px;font-size:.82rem">อัปโหลดไฟล์ Portfolio เพื่อใช้ประกอบการนำเสนอและให้ผู้สัมภาษณ์ตั้งคำถามจากผลงานของคุณ</p>
+    </div>
+
+    <div class="card" id="bossInputBox">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="bossInputLabel">คำตอบของคุณ (ช่วงที่ 1: แนะนำตัว)</strong>
+        <button type="button" class="btn sm ghost" id="bossClearBtn">ล้างข้อความ</button>
+      </div>
+      <p class="msg" id="bossMsg"></p>
+      <textarea id="bossTx" lang="ja" placeholder="กดปุ่ม 'อัดเสียง' ด้านล่าง หรือพิมพ์คำตอบภาษาญี่ปุ่นที่นี่..."></textarea>
+    </div>
+
+    <div id="bossResult"></div>
+
+    <div class="sticky-dock" id="bossDock">
+      <div id="bossWave" class="wave-indicator hide"><i></i><i></i><i></i><i></i></div>
+      <div class="dock-actions">
+        <button type="button" class="btn rec" id="bossRecBtn" style="flex:1">🎤 อัดเสียงตอบ</button>
+        <button type="button" class="btn main" id="bossSubmitStepBtn" style="flex:1">ส่งช่วงที่ 1 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ด่านประเภทที่ 1: คำศัพท์ -->
+  <div id="viewVocab" class="hide">
+    <h1><span class="curStageCode">STAGE 101</span> <span id="vocabViewTitle">คลังคำศัพท์สัมภาษณ์</span></h1>
+    <p class="sub" style="margin-bottom:12px">ศึกษาคำศัพท์หรือทายความหมายให้ครบทั้ง <strong class="vocabCountText">4</strong> คำเพื่อรับดาวผ่านด่าน</p>
+
+    <div class="vocab-quick-bento">
+      <button type="button" class="bento-pill-btn" id="openVocabListBtn">
+        <span class="bento-icon-circle green">📖</span>
+        <span>
+          <span class="bento-pill-title">คลังคำศัพท์</span>
+          <span class="bento-pill-sub">ดูทั้งหมด <span class="vocabCountText">4</span> คำ</span>
+        </span>
+      </button>
+
+      <button type="button" class="bento-pill-btn" id="openFlashcardBtn">
+        <span class="bento-icon-circle pink">🃏</span>
+        <span>
+          <span class="bento-pill-title">Flashcard</span>
+          <span class="bento-pill-sub">พลิกการ์ดท่องจำ</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="vocab-quiz-box" id="vocabQuizBox">
+      <div id="vqPlayArea">
+        <div class="vq-top">
+          <span class="vq-round-pill" id="vqRoundBadge">• ผ่านแล้ว <span id="vqMasteredNum">0</span> / <span class="vocabCountText">4</span></span>
+          <span style="color:var(--mute)" id="vqQueueText">เหลือ 4 ข้อ</span>
+        </div>
+        <div class="vq-prog-wrap">
+          <div class="vq-prog-bar">
+            <div class="vq-prog-fill" id="vqProgFill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="vq-stack">
+          <div class="vq-card" id="vqCard">
+            <span class="vq-card-tag">単語カード</span>
+            <p class="vq-jp" id="vqJp">私</p>
+            <p class="vq-yomi" id="vqYomi">わたくし / わたし</p>
+            <button type="button" class="btn vq-audio-pill" id="vqListenBtn">🔊 ฟังเสียงคำศัพท์</button>
+          </div>
+        </div>
+
+        <div class="vq-choices" id="vqChoices"></div>
+      </div>
+
+      <div id="vqCompleteArea" class="vq-done-box hide">
+        <div style="font-size:3.2rem;line-height:1">🎉</div>
+        <h2 style="margin:8px 0 4px;color:var(--deep)">ผ่านด่านคำศัพท์เรียบร้อย!</h2>
+        <p class="msg" id="vqSummaryText" style="margin:0 0 16px">ตอบถูกครบทุกคำศัพท์ในด่านนี้แล้ว</p>
+        <div class="row" style="justify-content:center">
+          <button type="button" class="btn" id="vqRestartBtn">🔄 เล่นทบทวนอีกครั้ง</button>
+          <button type="button" class="btn main" onclick="openMainView('viewHub')">กลับสู่แผนที่ด่าน →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- รายการคำศัพท์ -->
+  <div id="viewVocabList" class="hide">
+    <div style="margin-bottom:12px">
+      <button type="button" class="btn sm main" id="listBackVocabHubBtn">← กลับหน้าแบบทดสอบ</button>
+    </div>
+    <h1><span>単語リスト</span> คลังคำศัพท์ประจำด่าน (<span class="vocabCountText">4</span> คำ)</h1>
+    <p class="sub">ค้นหาหรือกดปุ่มลำโพงเพื่อฝึกออกเสียงก่อนไปทำแบบทดสอบ</p>
+
+    <div class="vocab-search-wrap">
+      <input type="search" id="vocabSearchInput" placeholder="🔍 ค้นหาคำศัพท์ (เช่น 大学, ชื่อ, คณะ)...">
+    </div>
+
+    <div id="vocabList"></div>
+  </div>
+
+  <!-- โหมด Flashcard -->
+  <div id="viewFlashcard" class="hide">
+    <div class="fc-shell">
+      <div class="fc-top-banner">
+        <button type="button" class="fc-back-arrow" id="fcBackVocabBtn" aria-label="ย้อนกลับ">←</button>
+        <h2 class="fc-banner-title">Interview Flashcards</h2>
+        <p class="fc-banner-sub">คำศัพท์สัมภาษณ์ภาษาญี่ปุ่น • <span class="curStageCode">STAGE 101</span> (<span class="vocabCountText">4</span> คำ)</p>
+      </div>
+
+      <div class="fc-body">
+        <div class="fc-scene" id="fcScene" title="แตะที่การ์ดหรือกด Spacebar เพื่อพลิก">
+          <div class="fc-card-inner" id="fcCardInner">
+            <div class="fc-face front">
+              <p class="fc-word-jp" id="fcJp">私</p>
+              <p class="fc-word-yomi" id="fcYomi">わたくし / わたし</p>
+              <button type="button" class="btn sm" id="fcListenBtn" style="margin-top:12px">🔊 ฟังเสียงอ่าน</button>
+              <span class="fc-word-hint">แตะการ์ดหรือกด Spacebar เพื่อดูความหมาย</span>
+            </div>
+            <div class="fc-face back">
+              <span class="fc-back-label">ความหมาย</span>
+              <p class="fc-word-th" id="fcTh">ดิฉัน / ผม</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="fc-prog-wrap">
+          <div class="fc-prog-bar">
+            <div class="fc-prog-fill" id="fcProgFill" style="width:25%"></div>
+          </div>
+          <span class="fc-prog-num" id="fcProgNum">1 / 4</span>
+        </div>
+
+        <button type="button" class="fc-flip-btn" id="fcFlipBtn">FLIP CARD (พลิกการ์ด)</button>
+
+        <div class="fc-nav-row">
+          <button type="button" class="btn" id="fcPrevBtn">← ก่อนหน้า</button>
+          <button type="button" class="btn" id="fcNextBtn">ถัดไป →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ใบรับรอง -->
+  <div id="viewCert" class="hide">
+    <div class="cert-box">
+      <span class="cert-ribbon">🎓 GRAND MASTER CERTIFICATE</span>
+      <h1 style="margin:4px 0">ใบรับรองการฝึกซ้อมสัมภาษณ์ครบทั้ง 14 ด่าน</h1>
+      <p class="msg">ขอมอบใบรับรองฉบับนี้ให้แก่</p>
+      <div class="cert-name" id="certUserName">-</div>
+      <p class="msg">ผ่านการทดสอบจำลองการสัมภาษณ์สหกิจภาษาญี่ปุ่นครบทั้ง 3 ระดับ (Easy • Medium • Hard)</p>
+
+      <div class="cert-grid">
+        <div class="cert-item">
+          <span>หลักสูตรที่ผ่าน</span>
+          <strong>Easy → Medium → Hard</strong>
+        </div>
+        <div class="cert-item">
+          <span>ดาวสะสมรวม</span>
+          <strong id="certStars">⭐ 42 / 42 ดาว</strong>
+        </div>
+        <div class="cert-item">
+          <span>คะแนน Portfolio</span>
+          <strong id="certScoreStep2">-</strong>
+        </div>
+        <div class="cert-item">
+          <span>คะแนนสนามสอบจริง (Boss)</span>
+          <strong id="certScoreBoss">-</strong>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:center;margin-top:18px">
+        <button type="button" class="btn main" onclick="openMainView('viewHub')">← กลับสู่แผนที่ด่าน</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
